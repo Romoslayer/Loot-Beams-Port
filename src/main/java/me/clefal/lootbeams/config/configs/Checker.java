@@ -47,7 +47,13 @@ public class Checker {
     }
 
     public boolean checkItemHasTagInTagList(ItemStack itemStack, ValidatedSet<String> tags) {
-        return itemStack.getTags().map(x -> x.location().toString()).anyMatch(tags::contains);
+        return itemStack.getTags().map(x -> x.location().toString()).anyMatch(id -> tagListContains(tags, id));
+    }
+
+    // The config's tag lists hold "#namespace:path" (their validator requires the '#'), while an item's tags are
+    // plain "namespace:path", so compare both spellings.
+    private boolean tagListContains(ValidatedSet<String> tags, String tagId) {
+        return tags.contains("#" + tagId) || tags.contains(tagId);
     }
 
     public boolean checkIsInThisModList(ItemStack itemStack, ValidatedSet<String> modId) {
@@ -59,7 +65,7 @@ public class Checker {
     }
 
     public boolean checkItemHasTagInTagList(LBItemEntity lbItemEntity, ValidatedSet<String> tags) {
-        return lbItemEntity.item().getItem().getTags().map(x -> x.location().toString()).anyMatch(tags::contains);
+        return lbItemEntity.item().getItem().getTags().map(x -> x.location().toString()).anyMatch(id -> tagListContains(tags, id));
     }
 
     public boolean checkIsInThisModList(LBItemEntity lbItemEntity, ValidatedSet<String> modId) {

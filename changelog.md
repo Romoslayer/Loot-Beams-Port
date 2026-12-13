@@ -1,3 +1,8 @@
+### V3.5.0
+add Minecraft 26.4 support (Fabric and NeoForge)
+(26.x) fix the tooltip overlay (Loot Information Status "Name And Rarity In Tooltips") never showing
+(1.21.4 and newer) fix tag entries in config lists (like "#minecraft:swords") never matching, so swords and axes got no beam
+
 ### V3.4.9
 add Simplified Chinese (zh_cn) translation, including every config option (thanks to zixijian)
 

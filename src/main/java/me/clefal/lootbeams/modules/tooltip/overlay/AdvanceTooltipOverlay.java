@@ -143,7 +143,22 @@ public class AdvanceTooltipOverlay {
             *///?}
         }
 
+        // On 26.x a "next frame" tooltip is only drawn by an open Screen, and this overlay only runs with no screen
+        // open, so draw the queued tooltip here or it never shows.
+        //? >=26.4 {
+        /*guiGraphics.extractDeferredElements();
+        *///?} elif >=26.2 {
+        /*guiGraphics.extractDeferredElements(0, 0, tracker.getGameTimeDeltaPartialTick(true));
+        *///?}
     }
+
+    //? >=26.4 {
+    /*// 26.4's HUD layer APIs (NeoForge HudLayer, Fabric HudElement) no longer pass a DeltaTracker,
+    // so use the game's own, which is what vanilla used to hand to HUD layers.
+    public void render(GuiGraphics guiGraphics) {
+        render(guiGraphics, Minecraft.getInstance().getDeltaTracker());
+    }
+    *///?}
 
      //?}
     //? if = 1.20.1 {

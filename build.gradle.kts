@@ -25,6 +25,11 @@ val loader = when {
 
 val minecraft = property("deps.minecraft") as String
 
+// Dev-only automated visual test (src/visualtest): `./gradlew :26.4-<loader>:runClient -PvisualTest`. Runs the game
+// in a hidden window, screenshots beams, name tag, tooltip and config screen into build/visualtest/screenshots, logs
+// "[visualtest] OK/FAIL" lines and quits. Only compiled in with the flag (26.4 only), never part of a release jar.
+val visualTest = findProperty("visualTest") != null && minecraft == "26.4"
+
 modstitch {
     minecraftVersion = minecraft
 
@@ -35,7 +40,7 @@ modstitch {
         "1.21.1" -> 21
         "1.21.4" -> 21
         "1.21.8", "1.21.10", "1.21.11" -> 21
-        "26.2", "26.3" -> 25
+        "26.2", "26.3", "26.4" -> 25
         else -> throw IllegalArgumentException("Please store the java version for $minecraft in build.gradle.kts!")
     }
 
@@ -76,6 +81,7 @@ modstitch {
                     "1.21.11" -> 70.0
                     "26.2" -> 84.0
                     "26.3" -> 97
+                    "26.4" -> 104
                     else -> throw IllegalArgumentException("Please store the resource pack version for ${property("deps.minecraft")} in build.gradle.kts! https://minecraft.wiki/w/Pack_format")
             }.toString()
             put("pformat", packFormat)
@@ -87,6 +93,7 @@ modstitch {
             put(
                 "pack_format_entry", when (property("deps.minecraft")) {
                     "26.3" -> "\"min_format\": 97, \"max_format\": [97, 1]"
+                    "26.4" -> "\"min_format\": 104, \"max_format\": 104"
                     else -> "\"pack_format\": $packFormat"
                 }
             )
@@ -114,6 +121,7 @@ modstitch {
         // It's not recommended to store the Fabric Loader version in properties.
         // Make sure its up to date.
         fabricLoaderVersion = when (minecraft) {
+            "26.4" -> "0.20.1"
             "26.3" -> "0.19.5"
             "26.2" -> "0.19.3"
             else -> "0.16.11"
@@ -177,9 +185,11 @@ modstitch {
             minecraft == "1.21.4" -> configs.register("${mid}-1.21.4")
             minecraft == "26.2" -> configs.register("${mid}-26.2")
             minecraft == "26.3" -> configs.register("${mid}-26.3")
+            minecraft == "26.4" -> configs.register("${mid}-26.4")
             minecraft == "1.21.10" || minecraft == "1.21.11" -> configs.register("${mid}-1.21.10")
             else -> configs.register("${mid}-default")
         }
+        if (visualTest) configs.register("${mid}-visualtest")
 
 
         // Most of the time you wont ever need loader specific mixins.
@@ -238,10 +248,32 @@ stonecutter {
     // com.mojang.renderpearl library. PoseStack/VertexConsumer/DefaultVertexFormat/RenderSystem
     // stayed behind, so only VertexFormat needs remapping here.
     replacements.string(current.parsed >= "26.3") {
-        replace("com.mojang.blaze3d.vertex.VertexFormat", "com.mojang.renderpearl.api.vertex.VertexFormat")
         // PoseStack.mulPose(Quaternionfc) became rotate(Quaternionfc); every mulPose call in this
         // mod passes a quaternion, so the blanket rename is safe here.
         replace(".mulPose(", ".rotate(")
+    }
+
+    // MC 26.4 moved VertexFormat back into com.mojang.blaze3d, so this rename is 26.3-only.
+    replacements.string(current.parsed >= "26.3" && current.parsed < "26.4") {
+        replace("com.mojang.blaze3d.vertex.VertexFormat", "com.mojang.renderpearl.api.vertex.VertexFormat")
+    }
+
+    // MC 26.4 moved RenderPipelines into its own package and replaced its static pipeline
+    // constants with cached factories that take an order-independent-transparency stage.
+    // RenderSetup.builder now wants a stage -> pipeline function; this mirrors how vanilla builds
+    // its own translucent particle and beacon beam render types.
+    // NeoForge 26.4 renamed its GUI layer API to HUD layers (same packages, same CROSSHAIR id).
+    replacements.string(current.parsed >= "26.4") {
+        replace("RegisterGuiLayersEvent", "RegisterHudLayersEvent")
+        replace("VanillaGuiLayers", "VanillaHudLayers")
+    }
+
+    replacements.string(current.parsed >= "26.4") {
+        replace("net.minecraft.client.renderer.RenderPipelines", "net.minecraft.client.renderer.pipeline.RenderPipelines")
+        replace(
+            "RenderSetup.builder(RenderPipelines.TRANSLUCENT_PARTICLE)",
+            "RenderSetup.builder(stage -> RenderPipelines.particle(new RenderPipelines.ParticleParameters(net.minecraft.client.renderer.pipeline.variant.ParticleRenderPipelineVariant.TRANSLUCENT, stage)))"
+        )
     }
 
     replacements.string("ss_replacement", current.version.equals("1.20.1")) {
@@ -255,6 +287,26 @@ stonecutter {
 
 tasks.named<Copy>("processResources") {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+if (visualTest) {
+    sourceSets.named("main") {
+        java.srcDir("../../src/visualtest/java")
+        resources.srcDir("../../src/visualtest/resources")
+    }
+    tasks.withType<JavaExec>().configureEach {
+        if (name.startsWith("run")) {
+            systemProperty("lootbeams.visualTest.dir", layout.buildDirectory.dir("visualtest").get().asFile.absolutePath)
+            systemProperty("lootbeams.visualTest.label", "$loader-$minecraft")
+        }
+    }
+}
+
+// The visual test's classes and mixin config can be left in the shared build output by a -PvisualTest run; keep them
+// out of every jar, and refuse to build a jar while the flag is on (its mod metadata would list the test mixins).
+tasks.named<Jar>("jar") {
+    exclude("me/clefal/lootbeams/visualtest/**", "lootbeams-visualtest.mixins.json")
+    if (visualTest) doFirst { throw GradleException("Don't build jars with -PvisualTest; it is for runClient only.") }
 }
 
 
@@ -334,8 +386,10 @@ dependencies {
 
     // No 26.x build of nirvana-library exists on Modrinth yet; consume the locally ported and
     // published builds (see NirvanaLib's own 26.2 and 26.3 ports) via mavenLocal instead. The
-    // 26.3 publication is version-qualified so it does not overwrite the 26.2 one.
-    if (minecraft == "26.3") {
+    // 26.3 and 26.4 publications are version-qualified so they do not overwrite the 26.2 one.
+    if (minecraft == "26.4") {
+        ("com.clefal:nirvana_lib:2.2.0+26.4").implementation()
+    } else if (minecraft == "26.3") {
         ("com.clefal:nirvana_lib:2.2.0+26.3").implementation()
     } else if (minecraft == "26.2") {
         ("com.clefal:nirvana_lib:2.2.0").implementation()
@@ -344,7 +398,7 @@ dependencies {
     }
     // common-network has no 26.x build either, and it's unused directly in this mod's source
     // (runtimeOnly only), so it's simply omitted for those targets.
-    if (minecraft != "26.2" && minecraft != "26.3") {
+    if (minecraft !in setOf("26.2", "26.3", "26.4")) {
         ("maven.modrinth:common-network:${property("deps.common_network")}").runtimeOnly()
     }
     //loader-specified deps
