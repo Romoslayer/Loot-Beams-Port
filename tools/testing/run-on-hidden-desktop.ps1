@@ -49,6 +49,9 @@ public static class HiddenDesktop {
             log("started pid " + pi.dwProcessId + " on hidden desktop '" + desktopName + "'");
             int code;
             if (WaitForSingleObject(pi.hProcess, (uint) timeoutSeconds * 1000) != 0) {
+                // Kill the whole tree: with Gradle, the command is cmd -> gradle -> game, and killing only the top
+                // process would leave a hung game running on the invisible desktop.
+                System.Diagnostics.Process.Start("taskkill.exe", "/PID " + pi.dwProcessId + " /T /F").WaitForExit(30000);
                 TerminateProcess(pi.hProcess, 124);
                 WaitForSingleObject(pi.hProcess, 10000);
                 log("timed out after " + timeoutSeconds + " s; killed");

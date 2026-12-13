@@ -27,8 +27,9 @@ val minecraft = property("deps.minecraft") as String
 
 // Dev-only automated visual test (src/visualtest): `./gradlew :26.4-<loader>:runClient -PvisualTest`. Runs the game
 // in a hidden window, screenshots beams, name tag, tooltip and config screen into build/visualtest/screenshots, logs
-// "[visualtest] OK/FAIL" lines and quits. Only compiled in with the flag (26.4 only), never part of a release jar.
-val visualTest = findProperty("visualTest") != null && minecraft == "26.4"
+// "[visualtest] OK/FAIL" lines and quits. Only compiled in with the flag (26.2+), never part of a release jar.
+// Run it through tools/testing/visual-test.ps1, which keeps the game on an invisible desktop.
+val visualTest = findProperty("visualTest") != null && minecraft in setOf("26.2", "26.3", "26.4")
 
 modstitch {
     minecraftVersion = minecraft
@@ -367,18 +368,11 @@ dependencies {
     }
 
     // The plain 0.7.7 builds for 26.3 have sliders and scroll bars that can't be dragged with the
-    // mouse (26.3 changed input handling). The fix releases are only published on Modrinth, not on
-    // fzzy_config's own Maven, so pull them from there.
+    // mouse (26.3 changed input handling); use the fix3 release. It is on fzzy_config's own Maven with
+    // its full POM, so the Kotlin language provider comes in transitively. Keep NirvanaLib's 26.3
+    // coordinate identical, or Loot Beams' dev classpath gets two fzzy_config mods.
     if (minecraft == "26.3") {
-        fzzyString = "maven.modrinth:fzzy-config:0.7.7+fix2+26.3" + (if (modstitch.isLoom) "" else "+neoforge")
-        // Modrinth serves the jar without fzzy_config's dependency metadata, so the Kotlin runtime it
-        // normally pulls in transitively goes missing and fzzy can't load configs or open its screen.
-        // Add back the Kotlin language provider mod that fzzy_config 0.7.7 declares for 26.3.
-        if (modstitch.isLoom) {
-            "net.fabricmc:fabric-language-kotlin:1.13.11+kotlin.2.3.21".runtimeOnly()
-        } else {
-            "dev.nyon:KotlinLangForge:2.14.1-k2.4.20-3.1+neoforge".runtimeOnly()
-        }
+        fzzyString = "me.fzzyhmstrs:fzzy_config:0.7.7+fix3+26.3" + (if (modstitch.isLoom) "" else "+neoforge")
     }
 
     modstitchModCompileOnly(fzzyString)

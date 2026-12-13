@@ -17,6 +17,7 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -118,6 +119,7 @@ public final class VisualTest {
             }
         }
         client.options.pauseOnLostFocus = false;
+        client.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.0);
         log("creating fresh world '" + WORLD + "' (screen was " + client.gui.screen().getClass().getSimpleName() + ")");
         LevelSettings settings = new LevelSettings(WORLD, GameType.CREATIVE,
                 new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
