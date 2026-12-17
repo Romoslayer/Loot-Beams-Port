@@ -20,6 +20,7 @@ val loader = when {
     modstitch.isLoom -> "fabric"
     modstitch.isModDevGradleRegular -> "neoforge"
     modstitch.isModDevGradleLegacy -> "forge"
+    modstitch.isForgeGradle -> "forge"
     else -> throw IllegalStateException("Unsupported loader")
 }
 
@@ -93,6 +94,10 @@ modstitch {
             // "Error reading optional pack metadata ... attempting fallback type" on every launch.
             put(
                 "pack_format_entry", when (property("deps.minecraft")) {
+                    // 26.2 already wants min_format/max_format: with only "pack_format" it logs "Pack declares
+                    // support for version newer than 64 (81), but is missing mandatory fields min_format and
+                    // max_format". The jar is both a resource pack (26.2: 88.0) and a data pack (107.1).
+                    "26.2" -> "\"min_format\": 88, \"max_format\": [107, 1]"
                     "26.3" -> "\"min_format\": 97, \"max_format\": [97, 1]"
                     "26.4" -> "\"min_format\": 104, \"max_format\": 104"
                     else -> "\"pack_format\": $packFormat"
@@ -114,6 +119,14 @@ modstitch {
             )
             put("fzzy_config_version", property("deps.fzzy_config_version") as String)
             put("lib_version", property("deps.lib_version") as String)
+            // Forge: 1.20.1 keeps its old minimum; 26.x accepts any build of the Forge major for its Minecraft
+            // version (65 = 26.2, 66 = 26.3, 67 = 26.4). Loot Beams is client-only, so servers never check it.
+            put(
+                "forge_version_range",
+                if (modstitch.isForgeGradle) "[${(property("deps.forge") as String).substringAfter('-').substringBefore('.')},)"
+                else "[47.3.0,)"
+            )
+            put("forge_display_test", if (modstitch.isForgeGradle) "displayTest = \"IGNORE_ALL_VERSION\"" else "")
         }
     }
 
@@ -176,6 +189,12 @@ modstitch {
         }
     }
 
+    // ForgeGradle 7 (Forge 26.x)
+    forgegradle {
+        prop("deps.forge") { forgeVersion = it }
+        defaultRuns()
+    }
+
     mixin {
         // You do not need to specify mixins in any mods.json/toml file if this is set to
         // true, it will automatically be generated.
@@ -214,6 +233,8 @@ stonecutter {
         "forge" to loader.equals("forge"),
         "vanilla" to loader.equals("vanilla"),
         "legacy" to (minecraft == "1.20.1"),
+        // Forge on 26.x has no fzzy_config: its config classes live in src/forge26 (see below).
+        "fzzy" to !modstitch.isForgeGradle,
         "malum" to (modstitch.minecraftVersion.get() == "1.20.1" || (loader.equals("neoforge") && modstitch.minecraftVersion.get() == "1.21.1")),
         "biomancy" to (loader.equals("forge") && (minecraft == "1.20.1")),
         "simplesword" to ((minecraft == "1.21.1") || (minecraft == "1.20.1"))
@@ -290,6 +311,15 @@ tasks.named<Copy>("processResources") {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
+// Forge 26.x: fzzy_config has no Forge build, so the config classes in src/main (fzzy-based, gated
+// "//? if fzzy") are replaced by same-named classes with a small JSON config and settings screen. Plain Java
+// written against the 26.x API, not processed by Stonecutter.
+if (modstitch.isForgeGradle) {
+    sourceSets.named("main") {
+        java.srcDir("../../src/forge26/java")
+    }
+}
+
 if (visualTest) {
     sourceSets.named("main") {
         java.srcDir("../../src/visualtest/java")
@@ -320,7 +350,7 @@ tasks.named<Jar>("jar") {
 dependencies {
     val loaderEnum = when {
         modstitch.isLoom -> Loaders.LOOM
-        modstitch.isModDevGradleLegacy -> Loaders.FORGE
+        modstitch.isModDevGradleLegacy || modstitch.isForgeGradle -> Loaders.FORGE
         modstitch.isModDevGradleRegular -> Loaders.NEOFORGE
         else -> throw IllegalArgumentException("unknown loader")
     }
@@ -375,13 +405,19 @@ dependencies {
         fzzyString = "me.fzzyhmstrs:fzzy_config:0.7.7+fix3+26.3" + (if (modstitch.isLoom) "" else "+neoforge")
     }
 
-    modstitchModCompileOnly(fzzyString)
-    (fzzyString).runtimeOnly()
+    // No fzzy_config on Forge 26.x (it has no Forge build); see src/forge26.
+    if (!modstitch.isForgeGradle) {
+        modstitchModCompileOnly(fzzyString)
+        (fzzyString).runtimeOnly()
+    }
 
     // No 26.x build of nirvana-library exists on Modrinth yet; consume the locally ported and
     // published builds (see NirvanaLib's own 26.2 and 26.3 ports) via mavenLocal instead. The
     // 26.3 and 26.4 publications are version-qualified so they do not overwrite the 26.2 one.
-    if (minecraft == "26.4") {
+    // The Forge 26.x builds are published as 2.2.0+<minecraft>-forge.
+    if (modstitch.isForgeGradle) {
+        ("com.clefal:nirvana_lib:2.2.0+$minecraft-forge").implementation()
+    } else if (minecraft == "26.4") {
         ("com.clefal:nirvana_lib:2.2.0+26.4").implementation()
     } else if (minecraft == "26.3") {
         ("com.clefal:nirvana_lib:2.2.0+26.3").implementation()

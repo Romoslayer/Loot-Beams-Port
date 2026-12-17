@@ -2,6 +2,8 @@ package deps
 
 object ForgeDeps {
     fun get(minecraft: String): List<VersionedDependency> {
+        // Everything below is for the 1.20.1 Forge target; the 26.x Forge targets have no compat mods yet.
+        if (minecraft != "1.20.1") return emptyList()
         return buildDependencies{
 
             modstitchModCompileOnly ("curse.maven:apotheosis-313970:5753183")

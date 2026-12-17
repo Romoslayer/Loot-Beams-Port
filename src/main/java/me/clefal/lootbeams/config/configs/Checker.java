@@ -2,7 +2,6 @@ package me.clefal.lootbeams.config.configs;
 
 import me.clefal.lootbeams.data.lbitementity.LBItemEntity;
 import lombok.experimental.UtilityClass;
-import me.fzzyhmstrs.fzzy_config.validation.collection.ValidatedSet;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -11,6 +10,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.Collection;
 import java.util.Optional;
 
 @UtilityClass
@@ -41,34 +41,34 @@ public class Checker {
         return BuiltInRegistries.ITEM.getKey(itemStack.getItem()).getNamespace().equals(modId);
     }
 
-    public boolean checkItemInItemList(ItemStack itemStack, ValidatedSet<ResourceLocation> resourceLocations) {
+    public boolean checkItemInItemList(ItemStack itemStack, Collection<? extends ResourceLocation> resourceLocations) {
         ResourceLocation registryItem = BuiltInRegistries.ITEM.getKey(itemStack.getItem());
         return resourceLocations.contains(registryItem);
     }
 
-    public boolean checkItemHasTagInTagList(ItemStack itemStack, ValidatedSet<String> tags) {
+    public boolean checkItemHasTagInTagList(ItemStack itemStack, Collection<String> tags) {
         return itemStack.getTags().map(x -> x.location().toString()).anyMatch(id -> tagListContains(tags, id));
     }
 
     // The config's tag lists hold "#namespace:path" (their validator requires the '#'), while an item's tags are
     // plain "namespace:path", so compare both spellings.
-    private boolean tagListContains(ValidatedSet<String> tags, String tagId) {
+    private boolean tagListContains(Collection<String> tags, String tagId) {
         return tags.contains("#" + tagId) || tags.contains(tagId);
     }
 
-    public boolean checkIsInThisModList(ItemStack itemStack, ValidatedSet<String> modId) {
+    public boolean checkIsInThisModList(ItemStack itemStack, Collection<String> modId) {
         return modId.contains(BuiltInRegistries.ITEM.getKey(itemStack.getItem()).getNamespace());
     }
 
-    public boolean checkItemInItemList(LBItemEntity lbItemEntity, ValidatedSet<ResourceLocation> resourceLocations) {
+    public boolean checkItemInItemList(LBItemEntity lbItemEntity, Collection<? extends ResourceLocation> resourceLocations) {
         return resourceLocations.contains(lbItemEntity.resourceLocation());
     }
 
-    public boolean checkItemHasTagInTagList(LBItemEntity lbItemEntity, ValidatedSet<String> tags) {
+    public boolean checkItemHasTagInTagList(LBItemEntity lbItemEntity, Collection<String> tags) {
         return lbItemEntity.item().getItem().getTags().map(x -> x.location().toString()).anyMatch(id -> tagListContains(tags, id));
     }
 
-    public boolean checkIsInThisModList(LBItemEntity lbItemEntity, ValidatedSet<String> modId) {
+    public boolean checkIsInThisModList(LBItemEntity lbItemEntity, Collection<String> modId) {
         return modId.contains(lbItemEntity.resourceLocation().getNamespace());
     }
 }

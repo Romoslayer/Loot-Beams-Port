@@ -26,7 +26,7 @@ public record LBRarity(Component name, LBColor color, int absoluteOrdinal, Modif
         }
         return new LBRarity(name, LBColor.of(
                 //this is so horrible
-                //? !fabric {
+                //? neoforge || (forge && legacy) {
                 rarity.getStyleModifier().apply(Style.EMPTY).getColor().getValue()
                 //?} else {
                 /*grabColorWhenOnStupidFabric(rarity)
@@ -39,7 +39,7 @@ public record LBRarity(Component name, LBColor color, int absoluteOrdinal, Modif
         return new LBRarity(name, color, absoluteOrdinal, new ModifyContext(true));
     }
 
-    //? fabric {
+    //? fabric || (forge && !legacy) {
     /*private static int grabColorWhenOnStupidFabric(Rarity rarity){
         //? 1.20.1 {
         return rarity.color.getColor();

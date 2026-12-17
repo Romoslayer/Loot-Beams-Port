@@ -1,4 +1,4 @@
-//? if forge {
+//? if forge && legacy {
 /*package me.clefal.lootbeams.compat.forge_1_20_1;
 
 import com.clefal.nirvana_lib.utils.ModUtils;

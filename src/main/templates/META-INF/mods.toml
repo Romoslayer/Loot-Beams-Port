@@ -9,11 +9,12 @@ license = "${mod_license}"
     displayName = "${mod_name}"
     description = '''${mod_description}'''
     authors = "${mod_author}"
+    ${forge_display_test}
 
 [[dependencies.${mod_id}]]
 modId = "forge"
 mandatory = true
-versionRange = "[47.3.0,)"
+versionRange = "${forge_version_range}"
 ordering = "NONE"
 side = "BOTH"
 

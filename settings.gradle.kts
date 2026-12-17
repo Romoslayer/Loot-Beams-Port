@@ -34,15 +34,15 @@ stonecutter {
     create(rootProject) {
         /**
          * @param mcVersion The base minecraft version.
-         * @param loaders A list of loaders to target, supports "fabric" (1.14+), "neoforge"(1.20.6+), "vanilla"(any) or "forge"(<=1.20.1)
+         * @param loaders A list of loaders to target, supports "fabric" (1.14+), "neoforge"(1.20.6+), "vanilla"(any) or "forge"(<=1.20.1 via moddevgradle-legacy, 26.x via forgegradle)
          */
         fun mc(mcVersion: String, name: String = mcVersion, loaders: Iterable<String>) =
             loaders.forEach { version("$name-$it", mcVersion) }
 
         // Configure your targets here!
-        mc("26.4", loaders = listOf("fabric", "neoforge"))
-        mc("26.3", loaders = listOf("fabric", "neoforge"))
-        mc("26.2", loaders = listOf("fabric", "neoforge"))
+        mc("26.4", loaders = listOf("fabric", "neoforge", "forge"))
+        mc("26.3", loaders = listOf("fabric", "neoforge", "forge"))
+        mc("26.2", loaders = listOf("fabric", "neoforge", "forge"))
         mc("1.21.11", loaders = listOf("fabric", "neoforge"))
         mc("1.21.10", loaders = listOf("fabric", "neoforge"))
         mc("1.21.8", loaders = listOf("fabric", "neoforge"))

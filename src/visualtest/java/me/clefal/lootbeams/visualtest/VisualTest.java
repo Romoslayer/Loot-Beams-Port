@@ -9,7 +9,6 @@ import me.clefal.lootbeams.events.EntityRenderDispatcherHookEvent;
 import me.clefal.lootbeams.modules.beam.BeamRenderType;
 import me.clefal.lootbeams.modules.tooltip.LootInformationEnableStatus;
 import me.clefal.lootbeams.modules.tooltip.overlay.AdvanceTooltipOverlay;
-import me.fzzyhmstrs.fzzy_config.api.ConfigApiJava;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
@@ -39,6 +38,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 /**
@@ -172,20 +173,87 @@ public final class VisualTest {
                 run(server, "time set noon");
             }
             case 225 -> shot(client, "05_beams_day");
-            case 230 -> {
-                ConfigApiJava.INSTANCE.openScreen(LootBeamsConstants.MODID);
-                log("opened the config screen");
-            }
+            case 230 -> openConfigScreen(client);
             case 250 -> {
                 Screen screen = client.gui.screen();
-                check(screen != null && screen.getClass().getName().contains("fzzy"),
-                        "fzzy_config screen is open (" + (screen == null ? null : screen.getClass().getName()) + ")");
+                String name = screen == null ? null : screen.getClass().getName();
+                check(name != null && (forgeConfigScreen ? name.endsWith("LootBeamsConfigScreen") : name.contains("fzzy")),
+                        (forgeConfigScreen ? "Forge config screen" : "fzzy_config screen") + " is open (" + name + ")");
                 shot(client, "06_config_screen");
             }
-            case 255 -> client.gui.setScreen(null);
-            case 270 -> finish(client);
+            case 255 -> {
+                if (forgeConfigScreen) openForgeConfigPage(client);
+                else client.gui.setScreen(null);
+            }
+            case 275 -> {
+                if (forgeConfigScreen) {
+                    Screen screen = client.gui.screen();
+                    String name = screen == null ? null : screen.getClass().getName();
+                    check(name != null && name.endsWith("LootBeamsConfigScreen$Page"), "Forge config page is open (" + name + ")");
+                    shot(client, "07_config_page");
+                }
+            }
+            case 280 -> client.gui.setScreen(null);
+            case 295 -> finish(client);
             default -> {
             }
+        }
+    }
+
+    /** Set when Forge 26.x's own config screen (no fzzy_config there) was opened instead of fzzy_config's. */
+    private static boolean forgeConfigScreen;
+
+    /**
+     * Opens the config screen the way a player would: fzzy_config's screen where it exists, otherwise (Forge 26.x)
+     * through the factory Forge's Mods list Config button uses. Reflective, so this file compiles on every loader.
+     */
+    private static void openConfigScreen(Minecraft client) {
+        try {
+            Class<?> fzzy = Class.forName("me.fzzyhmstrs.fzzy_config.api.ConfigApiJava");
+            fzzy.getMethod("openScreen", String.class).invoke(fzzy.getField("INSTANCE").get(null), LootBeamsConstants.MODID);
+            log("opened the fzzy_config screen");
+        } catch (ClassNotFoundException noFzzy) {
+            try {
+                Class<?> modList = Class.forName("net.minecraftforge.fml.ModList");
+                Class<?> modInfo = Class.forName("net.minecraftforge.forgespi.language.IModInfo");
+                Object info = ((List<?>) modList.getMethod("getMods").invoke(null)).stream()
+                        .filter(mod -> LootBeamsConstants.MODID.equals(invoke(modInfo, mod, "getModId")))
+                        .findFirst().orElseThrow();
+                Class<?> handler = Class.forName("net.minecraftforge.client.ConfigScreenHandler");
+                Optional<?> factory = (Optional<?>) handler.getMethod("getScreenFactoryFor", modInfo).invoke(null, info);
+                @SuppressWarnings("unchecked")
+                BiFunction<Minecraft, Screen, Screen> screenFactory = (BiFunction<Minecraft, Screen, Screen>) factory.orElseThrow();
+                client.gui.setScreen(screenFactory.apply(client, client.gui.screen()));
+                forgeConfigScreen = true;
+                log("opened the config screen through Forge's Mods list hook");
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                check(false, "could not open the Forge config screen: " + e);
+            }
+        } catch (ReflectiveOperationException e) {
+            check(false, "could not open the fzzy_config screen: " + e);
+        }
+    }
+
+    /** Forge 26.x: opens the Light Config page of the settings screen, which shows every kind of entry widget. */
+    private static void openForgeConfigPage(Minecraft client) {
+        try {
+            Class<?> page = Class.forName("me.clefal.lootbeams.config.forge.LootBeamsConfigScreen$Page");
+            Class<?> forgeConfig = Class.forName("me.clefal.lootbeams.config.forge.ForgeConfig");
+            Object lightConfig = ((List<?>) forgeConfig.getMethod("all").invoke(null)).get(0);
+            var constructor = page.getDeclaredConstructor(Screen.class, forgeConfig);
+            constructor.setAccessible(true);
+            client.gui.setScreen((Screen) constructor.newInstance(client.gui.screen(), lightConfig));
+            log("opened the Light Config page");
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            check(false, "could not open the Forge config page: " + e);
+        }
+    }
+
+    private static Object invoke(Class<?> type, Object target, String method) {
+        try {
+            return type.getMethod(method).invoke(target);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
         }
     }
 

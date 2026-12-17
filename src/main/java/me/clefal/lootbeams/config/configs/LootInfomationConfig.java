@@ -1,3 +1,5 @@
+//? if fzzy {
+// Forge 26.x has no fzzy_config; its version of this class is in src/forge26.
 package me.clefal.lootbeams.config.configs;
 
 import me.clefal.lootbeams.LootBeamsConstants;
@@ -64,3 +66,4 @@ public class LootInfomationConfig extends Config {
     }
 
 }
+//?}

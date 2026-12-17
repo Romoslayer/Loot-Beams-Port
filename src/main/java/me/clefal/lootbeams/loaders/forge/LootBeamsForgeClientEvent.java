@@ -1,4 +1,4 @@
-//? if forge {
+//? if forge && legacy {
 /*package me.clefal.lootbeams.loaders.forge;
 
 import me.clefal.lootbeams.events.LBClientTickEvent;

@@ -3,7 +3,6 @@ package me.clefal.lootbeams.data.lbitementity.rarity;
 import me.clefal.lootbeams.config.configs.LightConfig;
 import me.clefal.lootbeams.config.impl.ModifyingConfigHandler;
 import me.clefal.lootbeams.data.lbitementity.LBItemEntity;
-import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedColor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -28,23 +27,17 @@ public class ConfigColorOverride extends ModifyingConfigHandler {
         ItemStack item = lbItemEntity.item().getItem();
         ResourceLocation resourceLocation = BuiltInRegistries.ITEM.getKey(item.getItem());
         AtomicReference<LBItemEntity> result = new AtomicReference<>(lbItemEntity);
-        Supplier<Optional<ValidatedColor.ColorHolder>> o = () -> {
-            ValidatedColor.ColorHolder colorHolder = customColorSetting.color_override_by_name.get(resourceLocation);
-            if (colorHolder == null) return Optional.empty();
-            return Optional.of(colorHolder);
-        };
+        // Colours are looked up as ARGB ints, so this works with fzzy_config's colour holders and with the
+        // plain colour values of the Forge 26.x config alike.
+        Supplier<Optional<Integer>> o = () -> Optional.ofNullable(customColorSetting.color_override_by_name.get(resourceLocation)).map(c -> c.argb());
 
+        Supplier<Optional<Integer>> o1 = () -> item.getTags()
+                .map(x -> "#" + x.location().toString())
+                .filter(customColorSetting.color_override_by_tag::containsKey)
+                .findFirst()
+                .map(tag -> customColorSetting.color_override_by_tag.get(tag).argb());
 
-        Supplier<Optional<ValidatedColor.ColorHolder>> o1 = () -> {
-            return item.getTags()
-                    .map(x -> x.location().toString())
-                    .filter(x -> customColorSetting.color_override_by_tag.containsKey("#" + x))
-                    .findFirst()
-                    .map(string -> customColorSetting.color_override_by_tag.get("#" + string));
-
-        };
-
-        Supplier<Optional<ValidatedColor.ColorHolder>> o2 = () -> Optional.ofNullable(customColorSetting.color_override_by_modid.get(resourceLocation.getNamespace()));
+        Supplier<Optional<Integer>> o2 = () -> Optional.ofNullable(customColorSetting.color_override_by_modid.get(resourceLocation.getNamespace())).map(c -> c.argb());
 
         Stream.of(o, o1, o2)
                 .map(Supplier::get)
@@ -52,7 +45,7 @@ public class ConfigColorOverride extends ModifyingConfigHandler {
                 .map(Optional::get)
                 .findFirst()
                 .ifPresent(x -> {
-                    result.set(lbItemEntity.to(lbItemEntity.rarity().modifyColor(LBColor.of(x.argb()))));
+                    result.set(lbItemEntity.to(lbItemEntity.rarity().modifyColor(LBColor.of(x))));
                 });
 
         return result.get();
