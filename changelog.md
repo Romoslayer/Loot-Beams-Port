@@ -1,5 +1,6 @@
 ### V3.5.0
 add Minecraft 26.4 support (Fabric and NeoForge)
+add Forge support for Minecraft 26.2, 26.3 and 26.4 (Forge doesn't need Fzzy Config: settings are under Mods > Loot Beams Refork > Config)
 (26.x) fix the tooltip overlay (Loot Information Status "Name And Rarity In Tooltips") never showing
 (1.21.4 and newer) fix tag entries in config lists (like "#minecraft:swords") never matching, so swords and axes got no beam
 
